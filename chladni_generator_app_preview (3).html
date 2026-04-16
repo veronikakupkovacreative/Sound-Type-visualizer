@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chladni Generator App</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Funnel+Display:wght@300..800&family=Funnel+Sans:wght@300..800&display=swap');
+
+:root{
+  --font-headline:"Funnel Display",system-ui,sans-serif;
+  --font-body:"Funnel Sans",system-ui,sans-serif;
+  --panel-bg:rgba(8,8,10,0.94);
+  --panel-bg-soft:rgba(14,14,16,0.96);
+  --surface:rgba(12,12,14,0.98);
+  --surface-hover:rgba(18,18,22,1);
+  --border:rgba(255,255,255,0.07);
+  --border-soft:rgba(255,255,255,0.045);
+  --border-strong:rgba(255,255,255,0.12);
+  --text:rgba(255,255,255,0.96);
+  --text-soft:rgba(255,255,255,0.72);
+  --text-dim:rgba(255,255,255,0.42);
+  --text-faint:rgba(255,255,255,0.24);
+  --thumb:#fff;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{
+  width:100%;height:100%;background:#000;color:#fff;
+  font-family:var(--font-body);overflow:hidden;
+}
+canvas{display:block;position:fixed;inset:0}
+
+#toggleBtn{
+  position:fixed;bottom:20px;left:20px;z-index:200;
+  width:38px;height:38px;border-radius:50%;
+  background:rgba(18,18,20,0.96);
+  border:1px solid var(--border);
+  color:#fff;font-size:18px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:opacity .2s,border-color .2s,background .2s;
+}
+#toggleBtn:hover{border-color:var(--border-strong);background:rgba(26,26,30,0.98)}
+
+.panel{
+  position:fixed;bottom:20px;left:68px;
+  width:320px;max-height:calc(100vh - 40px);
+  background:var(--panel-bg);
+  border:1px solid var(--border-soft);
+  border-radius:16px;
+  overflow-y:auto;overflow-x:hidden;
+  z-index:100;
+  transition:opacity .2s,transform .2s;
+  scrollbar-width:thin;scrollbar-color:rgba(255,255,255,0.12) transparent;
+  backdrop-filter:blur(18px);
+}
+.panel.hidden{opacity:0;pointer-events:none;transform:translateX(-8px)}
+
+.section{border-bottom:1px solid rgba(255,255,255,0.05)}
+.section:last-child{border-bottom:none}
+.section-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 14px;cursor:pointer;user-select:none;
+}
+.section-header:hover{background:rgba(255,255,255,0.02)}
+.section-title{
+  font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--text-dim);font-family:var(--font-body);
+}
+.section-arrow{font-size:10px;color:var(--text-dim);transition:transform .2s}
+.section-body{padding:8px 14px 16px}
+.section.collapsed .section-body{display:none}
+.section.collapsed .section-arrow{transform:rotate(-90deg)}
+
+.text-row{display:flex;gap:8px;align-items:stretch}
+.text-row textarea,
+.number-input{
+  flex:1;background:#0d0d0f;color:#fff;
+  border:1px solid var(--border);
+  border-radius:10px;padding:11px 12px;font-size:13px;
+  outline:none;transition:border-color .15s,background .15s;
+  font-family:var(--font-body);resize:none;
+}
+.text-row textarea{
+  min-height:80px;line-height:1.34;
+}
+.text-row textarea:focus,.number-input:focus{border-color:var(--border-strong);background:#111114}
+
+.gen-btn,.transport-btn,.ctrl-btn,.aspect-btn,.export-btn{
+  background:#101012;color:rgba(255,255,255,.88);
+  border:1px solid var(--border);
+  border-radius:10px;padding:8px 12px;
+  font-size:12px;font-weight:650;cursor:pointer;white-space:nowrap;
+  transition:background .15s,border-color .15s,color .15s,opacity .15s;
+  font-family:var(--font-body);
+}
+.gen-btn{align-self:stretch;min-width:58px}
+.gen-btn:hover,.transport-btn:hover,.ctrl-btn:hover,.aspect-btn:hover,.export-btn:hover{
+  background:#17171a;border-color:var(--border-strong);color:#fff;
+}
+
+.presets-grid,.aspect-grid{display:grid;gap:4px}
+.presets-grid{grid-template-columns:repeat(5,1fr)}
+.aspect-grid{grid-template-columns:repeat(4,1fr)}
+.preset,.aspect-btn,.export-btn{
+  background:#0f0f11;color:rgba(255,255,255,.62);
+  border:1px solid rgba(255,255,255,.05);
+  border-radius:7px;padding:9px 4px;
+  font-size:10px;font-weight:650;letter-spacing:.03em;
+  cursor:pointer;text-align:center;transition:all .15s;
+}
+.preset:hover,.aspect-btn:hover,.export-btn:hover{color:#fff;border-color:rgba(255,255,255,.12)}
+.preset.active,.aspect-btn.active,.ctrl-btn.active,.transport-btn.active-btn,.export-btn.active{
+  background:#f2f2f2;color:#000;border-color:#f2f2f2;
+}
+
+.themes-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:2px}
+.theme-swatch{
+  height:28px;border-radius:7px;cursor:pointer;
+  border:1px solid rgba(255,255,255,0.06);transition:border-color .15s,transform .15s,box-shadow .15s;
+  position:relative;overflow:hidden;
+}
+.theme-swatch:hover{transform:translateY(-1px);border-color:rgba(255,255,255,0.14)}
+.theme-swatch.active{border-color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,0.08) inset}
+.theme-swatch span{display:none}
+
+.slider-row{margin-top:12px}
+.slider-row:first-child{margin-top:4px}
+.slider-label{
+  display:flex;justify-content:space-between;align-items:baseline;
+  font-size:11px;color:var(--text-soft);margin-bottom:6px;
+  font-family:var(--font-body);
+}
+.slider-label strong{color:rgba(255,255,255,.92);font-weight:500;font-size:12px}
+.slider-help{
+  margin-top:5px;font-size:10px;line-height:1.4;
+  color:rgba(255,255,255,.28);font-family:var(--font-body);
+}
+input[type="range"]{
+  -webkit-appearance:none;width:100%;height:3px;
+  background:rgba(255,255,255,.12);border-radius:2px;outline:none;cursor:pointer;
+}
+input[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:14px;height:14px;border-radius:50%;
+  background:var(--thumb);cursor:pointer;
+}
+input[type="range"]::-moz-range-thumb{
+  width:14px;height:14px;border-radius:50%;border:none;
+  background:var(--thumb);cursor:pointer;
+}
+
+.audio-file-label,.font-file-label{
+  display:block;margin-top:10px;
+  background:#0d0d0f;color:rgba(255,255,255,.66);
+  border:1px solid rgba(255,255,255,.07);border-radius:10px;
+  padding:10px 10px;font-size:12px;cursor:pointer;text-align:center;
+  transition:border-color .15s,color .15s,background .15s;
+  font-family:var(--font-body);
+}
+.audio-file-label:hover,.font-file-label:hover{border-color:rgba(255,255,255,.16);color:#fff;background:#121215}
+#fileInput,#fontInput{display:none}
+#fileName,#fontName,#recordingStatus{
+  font-size:11px;color:rgba(255,255,255,.35);margin-top:6px;text-align:center;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-family:var(--font-body);
+}
+
+.transport{display:flex;gap:6px;margin-top:10px}
+.transport-btn{
+  flex:1;padding:10px;font-size:16px;
+  display:flex;align-items:center;justify-content:center;
+}
+
+.mic-btn-row{margin-top:8px}
+.mic-btn{
+  width:100%;background:#0d0d0f;color:rgba(255,255,255,.66);
+  border:1px solid rgba(255,255,255,.08);border-radius:10px;
+  padding:10px;font-size:12px;font-weight:600;cursor:pointer;
+  transition:all .15s;font-family:var(--font-body);
+}
+.mic-btn:hover{color:#fff;border-color:rgba(255,255,255,.16)}
+.mic-btn.active{background:#f2f2f2;color:#000;border-color:#f2f2f2}
+
+.bottom-row,.export-row{display:flex;gap:6px;margin-top:8px}
+.ctrl-btn,.export-btn{flex:1;padding:9px 6px;font-size:11px}
+
+.inline-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.inline-row.equal > *{min-width:0;width:100%}
+
+.stats{
+  display:flex;justify-content:space-between;
+  font-size:10px;color:rgba(255,255,255,.25);
+  padding:8px 14px;border-top:1px solid rgba(255,255,255,.06);
+  font-variant-numeric:tabular-nums;
+  font-family:var(--font-body);
+}
+.stat-val{color:rgba(255,255,255,.48)}
+.hint{font-size:10px;color:rgba(255,255,255,.20);text-align:center;padding:6px 14px 10px;line-height:1.5;font-family:var(--font-body)}
+
+.panel::-webkit-scrollbar{width:4px}
+.panel::-webkit-scrollbar-track{background:transparent}
+.panel::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:2px}
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<button id="toggleBtn" title="Toggle panel">⚙</button>
+
+<div class="panel" id="panel">
+  <div class="section" id="sec-text">
+    <div class="section-header" data-sec="text">
+      <span class="section-title">Typography</span>
+      <span class="section-arrow">▾</span>
+    </div>
+    <div class="section-body">
+      <div class="text-row">
+        <textarea id="textInput" maxlength="44" placeholder="Enter text…">COURT</textarea>
+        <button class="gen-btn" id="generateBtn">GEN</button>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Text size <strong id="v-size">330</strong></div>
+        <input id="size" type="range" min="180" max="520" step="1" value="330" />
+        <div class="slider-help">Controls the overall scale of the text shape.</div>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Tracking <strong id="v-tracking">0</strong></div>
+        <input id="tracking" type="range" min="-20" max="120" step="1" value="0" />
+        <div class="slider-help">Adjusts letter spacing between characters.</div>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Leading <strong id="v-leading">1.00</strong></div>
+        <input id="leading" type="range" min="0.5" max="3" step="0.05" value="1" />
+        <div class="slider-help">Adjusts line spacing between the two text rows.</div>
+      </div>
+      <label class="font-file-label" for="fontInput">Upload font</label>
+      <input id="fontInput" type="file" accept=".ttf,.otf,.woff,.woff2" />
+      <div id="fontName">Google Fonts default loaded</div>
+    </div>
+  </div>
+
+  <div class="section" id="sec-frame">
+    <div class="section-header" data-sec="frame">
+      <span class="section-title">Frame</span>
+      <span class="section-arrow">▾</span>
+    </div>
+    <div class="section-body">
+      <div class="aspect-grid" id="aspectGrid">
+        <button class="aspect-btn active" data-aspect="free">Free</button>
+        <button class="aspect-btn" data-aspect="1:1">1:1</button>
+        <button class="aspect-btn" data-aspect="16:9">16:9</button>
+        <button class="aspect-btn" data-aspect="9:16">9:16</button>
+      </div>
+      <div class="inline-row equal">
+        <input id="customAspectW" class="number-input" type="number" min="1" step="1" value="4" />
+        <input id="customAspectH" class="number-input" type="number" min="1" step="1" value="5" />
+      </div>
+      <button class="ctrl-btn" id="customAspectBtn" style="width:100%;margin-top:8px">Custom</button>
+    </div>
+  </div>
+
+  <div class="section" id="sec-presets">
+    <div class="section-header" data-sec="presets">
+      <span class="section-title">Preset</span>
+      <span class="section-arrow">▾</span>
+    </div>
+    <div class="section-body">
+      <div class="presets-grid">
+        <button class="preset active" data-preset="techno">Techno</button>
+        <button class="preset" data-preset="ambient">Ambient</button>
+        <button class="preset" data-preset="noise">Noise</button>
+        <button class="preset" data-preset="crystal">Crystal</button>
+        <button class="preset" data-preset="storm">Storm</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="section" id="sec-color">
+    <div class="section-header" data-sec="color">
+      <span class="section-title">Color</span>
+      <span class="section-arrow">▾</span>
+    </div>
+    <div class="section-body">
+      <div class="themes-grid" id="themesGrid"></div>
+    </div>
+  </div>
+
+  <div class="section" id="sec-params">
+    <div class="section-header" data-sec="params">
+      <span class="section-title">Parameters</span>
+      <span class="section-arrow">▾</span>
+    </div>
+    <div class="section-body">
+      <div class="slider-row">
+        <div class="slider-label">Pattern complexity <strong id="v-complexity">5.4</strong></div>
+        <input id="complexity" type="range" min="1" max="12" step="0.1" value="5.4" />
+        <div class="slider-help">Higher values create denser Chladni structures and more internal detail.</div>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Field deformation <strong id="v-distortion">1.25</strong></div>
+        <input id="distortion" type="range" min="0" max="3" step="0.01" value="1.25" />
+        <div class="slider-help">Adds turbulence and bend to the particle field.</div>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Line definition <strong id="v-threshold">0.045</strong></div>
+        <input id="threshold" type="range" min="0.005" max="0.25" step="0.001" value="0.045" />
+        <div class="slider-help">Controls how sharply the Chladni ridges are drawn.</div>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Motion speed <strong id="v-speed">1.35</strong></div>
+        <input id="speed" type="range" min="0" max="4" step="0.01" value="1.35" />
+        <div class="slider-help">Changes how fast the field evolves over time.</div>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Particle density <strong id="v-density">4</strong>px step</div>
+        <input id="density" type="range" min="2" max="10" step="1" value="4" />
+        <div class="slider-help">Lower values create more particles and a denser text silhouette.</div>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Brush radius <strong id="v-brushRadius">120</strong></div>
+        <input id="brushRadius" type="range" min="20" max="320" step="1" value="120" />
+        <div class="slider-help">Defines how large the mouse interaction area is.</div>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Push force <strong id="v-pushForce">1.8</strong></div>
+        <input id="pushForce" type="range" min="0" max="6" step="0.1" value="1.8" />
+        <div class="slider-help">Controls how strongly particles are pushed by the cursor.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section" id="sec-audio">
+    <div class="section-header" data-sec="audio">
+      <span class="section-title">Sound</span>
+      <span class="section-arrow">▾</span>
+    </div>
+    <div class="section-body">
+      <label class="audio-file-label" for="fileInput">Load audio file</label>
+      <input id="fileInput" type="file" accept="audio/*" />
+      <div id="fileName">No file loaded</div>
+      <div class="transport">
+        <button class="transport-btn" id="playBtn" title="Play">▶</button>
+        <button class="transport-btn" id="pauseBtn" title="Pause">⏸</button>
+        <button class="transport-btn" id="stopBtn" title="Stop">⏹</button>
+      </div>
+      <div class="mic-btn-row">
+        <button class="mic-btn" id="micBtn">Microphone</button>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Bass trigger <strong id="v-burst">0.72</strong></div>
+        <input id="burstThreshold" type="range" min="0.35" max="0.95" step="0.01" value="0.72" />
+        <div class="slider-help">Sets how strong the low-end has to be before the burst effect is triggered.</div>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Burst spread <strong id="v-burstAmount">360</strong></div>
+        <input id="burstAmount" type="range" min="120" max="700" step="10" value="360" />
+        <div class="slider-help">Controls how far the particles explode outward on heavy bass hits.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section" id="sec-export">
+    <div class="section-header" data-sec="export">
+      <span class="section-title">Export</span>
+      <span class="section-arrow">▾</span>
+    </div>
+    <div class="section-body" style="padding-top:8px">
+      <div class="bottom-row">
+        <button class="ctrl-btn" id="pauseVisualBtn">⏸ Visual</button>
+        <button class="ctrl-btn" id="resetBtn">Reset</button>
+      </div>
+      <div class="export-row">
+        <button class="export-btn" id="exportBtn">PNG</button>
+        <button class="export-btn" id="exportVideoBtn">Video</button>
+      </div>
+      <div id="recordingStatus">Ready to export</div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <span>Energy <span class="stat-val" id="s-energy">0.000</span></span>
+    <span>Centroid <span class="stat-val" id="s-centroid">0.000</span></span>
+    <span id="s-phase">phase: text</span>
+  </div>
+  <div class="hint">Cmd/Ctrl + Enter to generate · Space to pause visual</div>
+</div>
+
+<script>
+const AudioEngine = (() => {
+  let ctx=null, analyser=null, data=null, stream=null, source=null;
+  let buffer=null, startTime=0, offset=0, playing=false, mode='off';
+  let smoothEnergy=0, smoothCentroid=0, smoothBass=0;
+
+  function init(){
+    if(!ctx) ctx=new(window.AudioContext||window.webkitAudioContext)();
+    if(!analyser){
+      analyser=ctx.createAnalyser();
+      analyser.fftSize=1024;
+      analyser.smoothingTimeConstant=0.86;
+      data=new Uint8Array(analyser.frequencyBinCount);
+    }
+  }
+  function disconnectSource(){
+    if(source){
+      try{ if(typeof source.stop==='function') source.stop(0); }catch{}
+      try{ source.disconnect(); }catch{}
+      source=null;
+    }
+  }
+  function stopTracks(){
+    if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+  }
+  function cleanupAll(){disconnectSource();stopTracks();playing=false;offset=0;mode='off';}
+
+  async function initMic(){
+    init();cleanupAll();
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}});
+    source=ctx.createMediaStreamSource(stream);
+    source.connect(analyser);
+    mode='mic';
+  }
+  async function loadFile(file){
+    if(!file) return;
+    init();disconnectSource();stopTracks();playing=false;offset=0;
+    const arr=await file.arrayBuffer();
+    buffer=await ctx.decodeAudioData(arr.slice(0));
+    mode='file';
+  }
+  function play(){
+    if(mode!=='file'||!buffer||playing) return;
+    disconnectSource();
+    source=ctx.createBufferSource();
+    source.buffer=buffer;source.loop=true;
+    source.connect(analyser);
+    startTime=ctx.currentTime-offset;
+    source.start(0,offset%buffer.duration);
+    playing=true;
+    source.onended=()=>{if(!source?.loop) playing=false;};
+  }
+  function pause(){
+    if(mode!=='file'||!playing) return;
+    offset=ctx.currentTime-startTime;
+    disconnectSource();playing=false;
+  }
+  function stop(){
+    if(mode==='mic'){cleanupAll();return;}
+    if(mode==='file'){disconnectSource();playing=false;offset=0;}
+  }
+  function getFeatures(){
+    if(!analyser||!data||mode==='off'){
+      smoothEnergy*=0.9;smoothCentroid*=0.9;smoothBass*=0.9;
+      return {energy:smoothEnergy, centroid:smoothCentroid, bass:smoothBass};
+    }
+    analyser.getByteFrequencyData(data);
+    let sum=0, weighted=0, total=0;
+    let bassSum=0, bassBins=Math.max(4, Math.floor(data.length*0.08));
+    for(let i=0;i<data.length;i++){
+      const v=data[i]/255;
+      sum+=v;weighted+=i*v;total+=v;
+      if(i<bassBins) bassSum+=v;
+    }
+    const energy=sum/data.length;
+    const centroid=total?(weighted/total)/data.length:0;
+    const bass=bassSum/bassBins;
+    smoothEnergy=smoothEnergy*0.84+energy*0.16;
+    smoothCentroid=smoothCentroid*0.88+centroid*0.12;
+    smoothBass=smoothBass*0.82+bass*0.18;
+    return {energy:smoothEnergy, centroid:smoothCentroid, bass:smoothBass};
+  }
+  return {initMic,loadFile,play,pause,stop,getFeatures,get mode(){return mode;},get playing(){return playing;}};
+})();
+
+const canvas=document.getElementById('canvas');
+const ctx=canvas.getContext('2d');
+const panel=document.getElementById('panel');
+const textInput=document.getElementById('textInput');
+const generateBtn=document.getElementById('generateBtn');
+const micBtn=document.getElementById('micBtn');
+const fileInput=document.getElementById('fileInput');
+const fileNameEl=document.getElementById('fileName');
+const playBtn=document.getElementById('playBtn');
+const pauseBtn=document.getElementById('pauseBtn');
+const stopBtn=document.getElementById('stopBtn');
+const pauseVisualBtn=document.getElementById('pauseVisualBtn');
+const exportBtn=document.getElementById('exportBtn');
+const exportVideoBtn=document.getElementById('exportVideoBtn');
+const resetBtn=document.getElementById('resetBtn');
+const recordingStatusEl=document.getElementById('recordingStatus');
+const complexityEl=document.getElementById('complexity');
+const distortionEl=document.getElementById('distortion');
+const thresholdEl=document.getElementById('threshold');
+const speedEl=document.getElementById('speed');
+const sizeEl=document.getElementById('size');
+const densityEl=document.getElementById('density');
+const trackingEl=document.getElementById('tracking');
+const leadingEl=document.getElementById('leading');
+const fontInput=document.getElementById('fontInput');
+const fontNameEl=document.getElementById('fontName');
+const burstThresholdEl=document.getElementById('burstThreshold');
+const burstAmountEl=document.getElementById('burstAmount');
+const brushRadiusEl=document.getElementById('brushRadius');
+const pushForceEl=document.getElementById('pushForce');
+const customAspectWEl=document.getElementById('customAspectW');
+const customAspectHEl=document.getElementById('customAspectH');
+const customAspectBtn=document.getElementById('customAspectBtn');
+const presetButtons=[...document.querySelectorAll('.preset')];
+const aspectButtons=[...document.querySelectorAll('.aspect-btn')];
+
+let currentFrameAspect='free';
+let frameRect={x:0,y:0,width:window.innerWidth,height:window.innerHeight};
+let particles=[];
+let transition=0, visualPaused=false, phase='text';
+let lastBassTime=0;
+let bassBurst=0;
+let mediaRecorder=null;
+let recordingCanvas=null;
+let recordingCtx=null;
+let recordingChunks=[];
+let recordingRaf=0;
+let pointer={x:0,y:0,active:false,inside:false};
+
+function setAspectMode(mode){
+  currentFrameAspect=mode;
+  aspectButtons.forEach(btn=>btn.classList.toggle('active', btn.dataset.aspect===mode));
+  customAspectBtn.classList.toggle('active', mode==='custom');
+  resize();
+  generateTextParticles(textInput.value);
+}
+aspectButtons.forEach(btn=>btn.addEventListener('click',()=>setAspectMode(btn.dataset.aspect)));
+customAspectBtn.addEventListener('click',()=>setAspectMode('custom'));
+
+function getAspectRatio(){
+  if(currentFrameAspect==='free') return null;
+  if(currentFrameAspect==='custom'){
+    const w=Math.max(1, Number(customAspectWEl.value)||1);
+    const h=Math.max(1, Number(customAspectHEl.value)||1);
+    return w/h;
+  }
+  const [w,h]=currentFrameAspect.split(':').map(Number);
+  return w/h;
+}
+
+function resize(){
+  canvas.width=window.innerWidth;
+  canvas.height=window.innerHeight;
+  const ratio=getAspectRatio();
+  if(!ratio){
+    frameRect={x:0,y:0,width:canvas.width,height:canvas.height};
+    return;
+  }
+  let width=canvas.width;
+  let height=width/ratio;
+  if(height>canvas.height){
+    height=canvas.height;
+    width=height*ratio;
+  }
+  frameRect={
+    x:(canvas.width-width)/2,
+    y:(canvas.height-height)/2,
+    width,
+    height
+  };
+}
+resize();
+window.addEventListener('resize',()=>{resize();generateTextParticles(textInput.value);});
+
+const presets={
+  techno:{complexity:5.4, distortion:1.25, threshold:0.045, speed:1.35},
+  ambient:{complexity:3.1, distortion:0.55, threshold:0.090, speed:0.42},
+  noise:{complexity:8.8, distortion:2.25, threshold:0.022, speed:2.45},
+  crystal:{complexity:4.2, distortion:0.30, threshold:0.110, speed:0.65},
+  storm:{complexity:9.5, distortion:2.80, threshold:0.018, speed:3.10}
+};
+
+const themes=[
+  {name:'Electric Blue', fn:(lines,glow,energy)=>{const r=Math.floor(70+lines*36); const g=Math.floor(130+glow*60); const b=Math.floor(220+energy*35); return `rgb(${r},${g},${b})`; }},
+  {name:'Violet Haze', fn:(lines,glow,energy)=>{const r=Math.floor(148+lines*44); const g=Math.floor(96+glow*36); const b=Math.floor(225+energy*24); return `rgb(${r},${g},${b})`; }},
+  {name:'Rose Pulse', fn:(lines,glow,energy)=>{const r=Math.floor(230+glow*16); const g=Math.floor(102+lines*40); const b=Math.floor(146+energy*34); return `rgb(${r},${g},${b})`; }},
+  {name:'Amber Core', fn:(lines,glow,energy)=>{const r=Math.floor(236+glow*14); const g=Math.floor(168+lines*36); const b=Math.floor(76+energy*24); return `rgb(${r},${g},${b})`; }},
+  {name:'Acid Lime', fn:(lines,glow,energy)=>{const r=Math.floor(164+lines*28); const g=Math.floor(236+glow*14); const b=Math.floor(86+energy*20); return `rgb(${r},${g},${b})`; }},
+  {name:'Mint Signal', fn:(lines,glow,energy)=>{const r=Math.floor(112+lines*32); const g=Math.floor(228+glow*20); const b=Math.floor(190+energy*22); return `rgb(${r},${g},${b})`; }},
+  {name:'Solar Red', fn:(lines,glow,energy)=>{const r=Math.floor(238+glow*12); const g=Math.floor(86+lines*28); const b=Math.floor(64+energy*20); return `rgb(${r},${g},${b})`; }},
+  {name:'Cobalt Mist', fn:(lines,glow,energy)=>{const r=Math.floor(108+lines*18); const g=Math.floor(140+glow*30); const b=Math.floor(238+energy*16); return `rgb(${r},${g},${b})`; }},
+  {name:'Peach Glow', fn:(lines,glow,energy)=>{const r=Math.floor(244+glow*10); const g=Math.floor(176+lines*22); const b=Math.floor(146+energy*18); return `rgb(${r},${g},${b})`; }},
+  {name:'Mono Ice', fn:(lines,glow,energy)=>{const r=Math.floor(222+lines*24); const g=Math.floor(228+glow*20); const b=Math.floor(235+energy*18); return `rgb(${r},${g},${b})`; }}
+];
+let currentTheme=0;
+
+const themesGrid=document.getElementById('themesGrid');
+const themeGradients=[
+  'linear-gradient(135deg,#2f72ff,#9cc7ff)',
+  'linear-gradient(135deg,#8f58ff,#dbc5ff)',
+  'linear-gradient(135deg,#ff5f97,#ffc0d7)',
+  'linear-gradient(135deg,#ffab2f,#ffe0a3)',
+  'linear-gradient(135deg,#a6ff2f,#d9ff9c)',
+  'linear-gradient(135deg,#5bffca,#bcfff1)',
+  'linear-gradient(135deg,#ff5a36,#ffbfab)',
+  'linear-gradient(135deg,#3b66ff,#b7c5ff)',
+  'linear-gradient(135deg,#ffb48f,#ffe0cf)',
+  'linear-gradient(135deg,#f2f6ff,#d9e6ff)'
+];
+
+themes.forEach((th,i)=>{
+  const sw=document.createElement('div');
+  sw.className='theme-swatch'+(i===0?' active':'');
+  sw.style.background=themeGradients[i];
+  sw.title=th.name;
+  sw.addEventListener('click',()=>{
+    currentTheme=i;
+    document.querySelectorAll('.theme-swatch').forEach((s,j)=>s.classList.toggle('active',j===i));
+  });
+  themesGrid.appendChild(sw);
+});
+
+function colorFor(lines,glow,energy){
+  return themes[currentTheme].fn(Math.max(0,Math.min(1,lines)),Math.max(0,Math.min(1,glow)),energy);
+}
+
+function syncSlider(id){
+  const el=document.getElementById(id);
+  const vEl=document.getElementById('v-'+id);
+  if(el&&vEl){el.addEventListener('input',()=>vEl.textContent=el.value);}
+}
+['complexity','distortion','threshold','speed','size','density','tracking','leading','burstThreshold','burstAmount','brushRadius','pushForce'].forEach(syncSlider);
+document.getElementById('v-leading').textContent=Number(leadingEl.value).toFixed(2);
+leadingEl.addEventListener('input',()=>document.getElementById('v-leading').textContent=Number(leadingEl.value).toFixed(2));
+document.getElementById('v-burst').textContent=burstThresholdEl.value;
+burstThresholdEl.addEventListener('input',()=>document.getElementById('v-burst').textContent=burstThresholdEl.value);
+document.getElementById('v-burstAmount').textContent=burstAmountEl.value;
+burstAmountEl.addEventListener('input',()=>document.getElementById('v-burstAmount').textContent=burstAmountEl.value);
+
+function applyPreset(name){
+  const p=presets[name];
+  complexityEl.value=p.complexity; document.getElementById('v-complexity').textContent=p.complexity;
+  distortionEl.value=p.distortion; document.getElementById('v-distortion').textContent=p.distortion;
+  thresholdEl.value=p.threshold; document.getElementById('v-threshold').textContent=p.threshold;
+  speedEl.value=p.speed; document.getElementById('v-speed').textContent=p.speed;
+  presetButtons.forEach(btn=>btn.classList.toggle('active',btn.dataset.preset===name));
+}
+presetButtons.forEach(btn=>btn.addEventListener('click',()=>applyPreset(btn.dataset.preset)));
+applyPreset('techno');
+
+document.querySelectorAll('.section-header').forEach(hdr=>{
+  hdr.addEventListener('click',()=>hdr.closest('.section').classList.toggle('collapsed'));
+});
+document.getElementById('toggleBtn').addEventListener('click',()=>panel.classList.toggle('hidden'));
+
+fontInput.addEventListener('change', async e=>{
+  const file=e.target.files[0];
+  if(!file) return;
+  try{
+    const fontFamily=`Uploaded-${Date.now()}-${file.name.replace(/[^a-z0-9]/gi,'_')}`;
+    const url=URL.createObjectURL(file);
+    const font=new FontFace(fontFamily, `url(${url})`);
+    await font.load();
+    document.fonts.add(font);
+    document.documentElement.style.setProperty('--font-headline', `"${fontFamily}", system-ui, sans-serif`);
+    fontNameEl.textContent=`Headline: ${file.name}`;
+    generateTextParticles(textInput.value);
+  }catch(err){
+    fontNameEl.textContent='Font load error: '+err.message;
+  }
+});
+
+function getFrameCenter(){
+  return {x:frameRect.x+frameRect.width/2, y:frameRect.y+frameRect.height/2};
+}
+
+function measureTrackedText(octx, text, tracking){
+  let total=0;
+  for(let i=0;i<text.length;i++){
+    total+=octx.measureText(text[i]).width;
+    if(i<text.length-1) total+=tracking;
+  }
+  return total;
+}
+
+function drawTrackedText(octx, text, x, y, tracking){
+  let cx=x;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    octx.fillText(ch, cx, y);
+    cx+=octx.measureText(ch).width+tracking;
+  }
+}
+
+function buildTextMask(text){
+  const off=document.createElement('canvas');
+  const octx=off.getContext('2d');
+  off.width=1400; off.height=700;
+  const fontSize=Number(sizeEl.value);
+  const tracking=Number(trackingEl.value);
+  octx.clearRect(0,0,off.width,off.height);
+  octx.fillStyle='#fff';
+  octx.textAlign='left';
+  octx.textBaseline='middle';
+  octx.font=`700 ${fontSize}px ${getComputedStyle(document.documentElement).getPropertyValue('--font-headline').trim()}`;
+
+  const normalized=(text||'COURT').replace(/\r/g,'');
+  const lines=normalized.split('\n').slice(0,2);
+  const leading=Math.max(0.8, Number(leadingEl.value));
+  const lineHeight=fontSize*leading;
+  const blockHeight=(lines.length-1)*lineHeight;
+  const startY=off.height/2 - blockHeight/2;
+
+  for(let li=0;li<lines.length;li++){
+    const line=lines[li] || ' ';
+    const width=measureTrackedText(octx, line, tracking);
+    const startX=off.width/2 - width/2;
+    drawTrackedText(octx, line, startX, startY + li*lineHeight, tracking);
+  }
+
+  const imgData=octx.getImageData(0,0,off.width,off.height).data;
+  const step=Number(densityEl.value);
+  const out=[];
+  for(let y=0;y<off.height;y+=step){
+    for(let x=0;x<off.width;x+=step){
+      const i=(x+y*off.width)*4;
+      if(imgData[i]>128){
+        out.push({
+          x:Math.random()*canvas.width,
+          y:Math.random()*canvas.height,
+          tx:frameRect.x + x/off.width*frameRect.width,
+          ty:frameRect.y + y/off.height*frameRect.height,
+          ox:0,
+          oy:0
+        });
+      }
+    }
+  }
+  return out;
+}
+
+function generateTextParticles(text){
+  particles=buildTextMask(text && text.trim() ? text : 'COURT');
+  transition=0;
+  phase='text';
+}
+
+const noiseTable=new Float32Array(4096);
+for(let i=0;i<noiseTable.length;i++) noiseTable[i]=(Math.random()-0.5)*2;
+let noiseIdx=0;
+function fastNoise(){noiseIdx=(noiseIdx+1)&4095;return noiseTable[noiseIdx];}
+
+function chladniValue(nx,ny,t,energy,centroid,complexity,distortion,speed){
+  let qx=nx,qy=ny;
+  const tt=t*speed;
+  const rx=Math.sin(qy*2.8+tt*0.8)*(distortion*0.08+energy*0.12);
+  const ry=Math.cos(qx*3.1-tt*0.7)*(distortion*0.08+energy*0.12);
+  qx+=rx; qy+=ry;
+  let amp=0.62,sumAmp=0,field=0;
+  for(let i=0;i<4;i++){
+    const scale=1+i*0.08;
+    const px=qx*scale,py=qy*scale;
+    const m=complexity+i*(1+centroid*1.8)+energy*5.0;
+    const n=complexity*(1.18+i*0.11)+2.0+energy*8.0;
+    const a=Math.sin(m*Math.PI*px+tt*(0.9+i*0.14))*Math.sin(n*Math.PI*py);
+    const b=Math.sin(n*Math.PI*px)*Math.sin(m*Math.PI*py-tt*1.11);
+    const c=Math.cos((m+n)*Math.PI*0.5*px+tt*0.35)*Math.cos((m-n)*Math.PI*0.5*py-tt*0.25);
+    field+=((a-b)*0.72+c*0.28)*amp;
+    sumAmp+=amp;
+    amp*=0.63;
+  }
+  return field/Math.max(sumAmp,0.001);
+}
+
+let lastTime=performance.now();
+let elapsed=0;
+
+function renderFrameGuide(){
+  if(currentFrameAspect==='free') return;
+  ctx.save();
+  ctx.strokeStyle='rgba(255,255,255,0.11)';
+  ctx.lineWidth=1;
+  ctx.strokeRect(frameRect.x+0.5, frameRect.y+0.5, frameRect.width-1, frameRect.height-1);
+  ctx.restore();
+}
+
+function render(now){
+  requestAnimationFrame(render);
+  const dt=Math.min(0.033,(now-lastTime)/1000);
+  lastTime=now;
+  if(!visualPaused) elapsed+=dt;
+
+  const {energy, centroid, bass}=AudioEngine.getFeatures();
+  document.getElementById('s-energy').textContent=energy.toFixed(3);
+  document.getElementById('s-centroid').textContent=centroid.toFixed(3);
+
+  const complexity=parseFloat(complexityEl.value);
+  const distortion=parseFloat(distortionEl.value);
+  const threshold=parseFloat(thresholdEl.value);
+  const speed=parseFloat(speedEl.value);
+  const distNoise=distortion*6;
+  const brushRadius=parseFloat(brushRadiusEl.value);
+  const pushForce=parseFloat(pushForceEl.value);
+
+  const targetTransition=Math.min(1,energy*1.8+elapsed*0.18);
+  transition+=(targetTransition-transition)*0.04;
+  phase=transition<0.5?'text':'pattern';
+  document.getElementById('s-phase').textContent='phase: '+phase;
+
+  const bassThreshold=parseFloat(burstThresholdEl.value);
+  const nowMs=performance.now();
+  const bassHit=bass>bassThreshold && (nowMs-lastBassTime>280);
+  if(bassHit){
+    lastBassTime=nowMs;
+    bassBurst=1;
+    const burst=parseFloat(burstAmountEl.value);
+    const center=getFrameCenter();
+    for(let i=0;i<particles.length;i++){
+      const p=particles[i];
+      const dx=p.tx-center.x;
+      const dy=p.ty-center.y;
+      const len=Math.hypot(dx,dy)||1;
+      const spread=(0.35+Math.random()*0.65)*burst;
+      p.ox=(dx/len)*spread + fastNoise()*burst*0.22;
+      p.oy=(dy/len)*spread + fastNoise()*burst*0.22;
+    }
+  }
+  bassBurst*=0.92;
+
+  playBtn.classList.toggle('active-btn',AudioEngine.playing);
+  micBtn.classList.toggle('active',AudioEngine.mode==='mic');
+
+  ctx.fillStyle='rgba(0,0,0,0.22)';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  const t=elapsed;
+  const lerp=0.07+energy*0.08;
+  const dispScale=20+energy*60;
+
+  for(let pi=0;pi<particles.length;pi++){
+    const p=particles[pi];
+    const nx=((p.tx-frameRect.x)/Math.max(frameRect.width,1)-0.5)*2;
+    const ny=((p.ty-frameRect.y)/Math.max(frameRect.height,1)-0.5)*2;
+    const field=chladniValue(nx,ny,t,energy,centroid,complexity,distortion,speed);
+    const ridges=Math.abs(field);
+    const lines=Math.max(0,1-((ridges-threshold)/0.09));
+    const glow=Math.max(0,1-ridges/1.4);
+
+    const patternX=p.tx+Math.sin(field*8+t*2)*dispScale+fastNoise()*distNoise;
+    const patternY=p.ty+Math.cos(field*8-t*2)*dispScale+fastNoise()*distNoise;
+
+    const burstX=patternX + p.ox*bassBurst;
+    const burstY=patternY + p.oy*bassBurst;
+
+    let mouseX=0;
+    let mouseY=0;
+    if(pointer.active && pointer.inside){
+      const dx=p.x-pointer.x;
+      const dy=p.y-pointer.y;
+      const dist=Math.hypot(dx,dy);
+      if(dist<brushRadius && dist>0.0001){
+        const influence=1-dist/brushRadius;
+        const push=(pushForce*32)*influence*influence;
+        mouseX+=(dx/dist)*push;
+        mouseY+=(dy/dist)*push;
+      }
+    }
+
+    const targetX=p.tx*(1-transition)+(burstX+mouseX)*transition;
+    const targetY=p.ty*(1-transition)+(burstY+mouseY)*transition;
+
+    p.x+=(targetX-p.x)*lerp;
+    p.y+=(targetY-p.y)*lerp;
+
+    const size=1.2+lines*1.6+energy*1.4+bassBurst*0.6;
+    ctx.fillStyle=colorFor(lines,glow,energy);
+    ctx.fillRect(p.x,p.y,size,size);
+  }
+
+  renderFrameGuide();
+}
+
+function makeExportCanvas(){
+  const out=document.createElement('canvas');
+  out.width=Math.round(frameRect.width);
+  out.height=Math.round(frameRect.height);
+  return out;
+}
+
+function drawCurrentFrameTo(out, outCtx){
+  outCtx.clearRect(0,0,out.width,out.height);
+  outCtx.drawImage(canvas, frameRect.x, frameRect.y, frameRect.width, frameRect.height, 0, 0, out.width, out.height);
+}
+
+async function startVideoExport(){
+  if(exportVideoBtn.classList.contains('active')) return;
+  if(typeof MediaRecorder==='undefined'){
+    recordingStatusEl.textContent='Video export is not supported in this browser';
+    return;
+  }
+
+  try{
+    recordingCanvas=makeExportCanvas();
+    recordingCtx=recordingCanvas.getContext('2d');
+    const mimeType=MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+    const stream=recordingCanvas.captureStream(30);
+    recordingChunks=[];
+    mediaRecorder=new MediaRecorder(stream,{mimeType});
+
+    mediaRecorder.ondataavailable=e=>{
+      if(e.data && e.data.size) recordingChunks.push(e.data);
+    };
+    mediaRecorder.onstop=()=>{
+      cancelAnimationFrame(recordingRaf);
+      const blob=new Blob(recordingChunks,{type:mimeType});
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');
+      link.download='chladni_export.webm';
+      link.href=url;
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1500);
+      exportVideoBtn.classList.remove('active');
+      recordingStatusEl.textContent='Video exported';
+      mediaRecorder=null;
+    };
+
+    exportVideoBtn.classList.add('active');
+    recordingStatusEl.textContent='Recording 4s video…';
+    mediaRecorder.start();
+    const started=performance.now();
+
+    const pump=()=>{
+      drawCurrentFrameTo(recordingCanvas, recordingCtx);
+      if(performance.now()-started<4000){
+        recordingRaf=requestAnimationFrame(pump);
+      }else if(mediaRecorder && mediaRecorder.state!=='inactive'){
+        mediaRecorder.stop();
+      }
+    };
+    pump();
+  }catch(err){
+    exportVideoBtn.classList.remove('active');
+    recordingStatusEl.textContent='Video export error: '+err.message;
+  }
+}
+
+generateBtn.addEventListener('click',()=>generateTextParticles(textInput.value));
+textInput.addEventListener('keydown',e=>{
+  if(e.key==='Enter' && (e.metaKey || e.ctrlKey)){
+    e.preventDefault();
+    generateTextParticles(textInput.value);
+  }
+});
+trackingEl.addEventListener('change',()=>generateTextParticles(textInput.value));
+leadingEl.addEventListener('change',()=>generateTextParticles(textInput.value));
+sizeEl.addEventListener('input',()=>generateTextParticles(textInput.value));
+densityEl.addEventListener('change',()=>generateTextParticles(textInput.value));
+customAspectWEl.addEventListener('change',()=>{ if(currentFrameAspect==='custom'){ resize(); generateTextParticles(textInput.value); } });
+customAspectHEl.addEventListener('change',()=>{ if(currentFrameAspect==='custom'){ resize(); generateTextParticles(textInput.value); } });
+
+micBtn.addEventListener('click',async()=>{
+  if(AudioEngine.mode==='mic'){AudioEngine.stop();return;}
+  try{await AudioEngine.initMic();}
+  catch(err){fileNameEl.textContent='Mic error: '+err.message;}
+});
+
+fileInput.addEventListener('change',async e=>{
+  const file=e.target.files[0];
+  if(!file) return;
+  try{
+    await AudioEngine.loadFile(file);
+    fileNameEl.textContent=file.name;
+  }catch(err){fileNameEl.textContent='Error: '+err.message;}
+});
+
+playBtn.addEventListener('click',()=>AudioEngine.play());
+pauseBtn.addEventListener('click',()=>AudioEngine.pause());
+stopBtn.addEventListener('click',()=>AudioEngine.stop());
+
+pauseVisualBtn.addEventListener('click',()=>{
+  visualPaused=!visualPaused;
+  pauseVisualBtn.textContent=visualPaused?'▶ Visual':'⏸ Visual';
+  pauseVisualBtn.classList.toggle('active',visualPaused);
+});
+
+exportBtn.addEventListener('click',()=>{
+  const out=makeExportCanvas();
+  const outCtx=out.getContext('2d');
+  drawCurrentFrameTo(out,outCtx);
+  const link=document.createElement('a');
+  link.download='chladni_frame.png';
+  link.href=out.toDataURL('image/png');
+  link.click();
+  recordingStatusEl.textContent='PNG exported';
+});
+
+exportVideoBtn.addEventListener('click',startVideoExport);
+
+canvas.addEventListener('pointermove',e=>{
+  pointer.x=e.clientX;
+  pointer.y=e.clientY;
+  pointer.inside=true;
+  pointer.active=true;
+});
+canvas.addEventListener('pointerdown',e=>{
+  pointer.x=e.clientX;
+  pointer.y=e.clientY;
+  pointer.inside=true;
+  pointer.active=true;
+});
+canvas.addEventListener('pointerleave',()=>{
+  pointer.inside=false;
+  pointer.active=false;
+});
+canvas.addEventListener('pointerup',()=>{
+  pointer.active=false;
+});
+
+resetBtn.addEventListener('click',()=>{
+  elapsed=0; transition=0; bassBurst=0;
+  generateTextParticles(textInput.value);
+  recordingStatusEl.textContent='Ready to export';
+});
+
+document.addEventListener('keydown',e=>{
+  if(e.target===textInput) return;
+  if(e.code==='Space'){e.preventDefault();pauseVisualBtn.click();}
+  if(e.code==='KeyR'){resetBtn.click();}
+  if(e.code==='KeyE'){exportBtn.click();}
+});
+
+generateTextParticles(textInput.value);
+requestAnimationFrame(render);
+</script>
+</body>
+</html>
